@@ -17,6 +17,14 @@
         "https://stream.zunradio.cz/zun2.aac",
         "https://stream.zunradio.cz/zun3.mp3"
       ]
+    },
+    {
+      "id": "helax",
+      "name": "Rádio Helax",
+      "urls": [
+        "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_HELAX_128.aac",
+        "https://ice2.radia.cz/helax128.aac"
+      ]
     }
   ]
 }
