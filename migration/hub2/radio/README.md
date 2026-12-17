@@ -1,3 +1,49 @@
+# Obaly skladeb pro Dashboard a infoLCD
+
+Přehrávač přidává k původním odpovědím `/api/radio/status` a `/api/radio/title`
+pole `artist`, `song`, `cover`, `logo` a volitelný `artwork_link`.
+Obrázky jsou malé čtvercové JPEG v Base64. Načítá je jen proces rádia.
+Prohlížeč a displej nepotřebují přístup k cizím serverům s obrázky.
+Volba stanice, hlasitost a FM/SDR zůstávají v původních službách.
+
+| Stanice | Obrázek |
+| --- | --- |
+| Radio 1 | Katalog iTunes (CZ) podle interpreta a názvu ze streamu. Odkaz na Apple Music se zobrazí jen u shody. |
+| ZUN | [Právě hraje](https://zunradio.cz/onair/track_for_web.json) a obrázek ze složky onair na zunradio.cz |
+| Rádio Helax | [Právě hraje na Radia.cz](https://radia.cz/api/v1/radio/fajn-helax/songs/now.json) a obal z katalogu Radia.cz |
+
+Rozdíly ve velikosti písmen, diakritice a zkratkách ft./feat. jsou přípustné.
+Název remixu musí souhlasit. Při chybě nebo chybějícím názvu zůstane logo,
+případně text. Síťová úloha běží v samostatném vlákně. Odpovědi se uchovávají
+v paměti s omezením na 32 položek. Obrázek je vázán na stanici a konkrétní
+skladbu. U dalších ID se zachová původní textový režim.
+Na serverech stanic se používají jejich veřejné zdroje, do iTunes se odesílá
+pouze vyhledávací dotaz na jméno interpreta a název skladby Radia 1.
+
+## Aktualizace již fungujícího HUB2
+
+Výchozí stav je adaptér z revize `270f0ff`. Nasazení vyžaduje Python 3
+s Pillow, JPEG a WebP v prostředí služby rádia. Do stejného adresáře jako
+`icy_metadata.py` patří `radio-alsa.py` a `radio_artwork.py`. Vedle webového
+adaptéru se mění jen `dashboard-radio.js` a `dashboard-radio.css`.
+Obě původní záplaty v této složce se znovu neaplikují. Ve větvi
+[InfoLcd – aktualizace rádia](https://github.com/H0nz4k/InfoLcd/tree/feat/radio-artwork/tools/radio_update)
+je společný balíček pro obě rozhraní včetně kontroly verzí, zálohy a Helaxu.
+
+Testy bez fyzického zařízení v adresáři tohoto souboru
+
+```bash
+python3 -B check_metadata.py
+python3 -B test_radio_artwork.py
+python3 -B check_dashboard.py
+```
+
+Poslední test vyžaduje Playwright a Chromium. Testovací zvukové výstupy
+a síťové odpovědi jsou simulované. Níže je původní záznam o provozu před
+doplněním obalů. Nasazení obalů na konkrétní zařízení vyžaduje nové ověření.
+
+---
+
 # Rádio na HUB2
 
 Rádio v Dashboardu přehrává internetové stanice v prohlížeči. InfoLCD

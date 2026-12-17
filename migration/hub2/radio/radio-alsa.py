@@ -9,12 +9,19 @@ from http.server import ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 from icy_metadata import Titles
+from radio_artwork import Artwork
 
 sys.path.insert(0, "/opt/hanzhub-radio")
 import radio_service as legacy
 
 
 titles = Titles()
+artwork = Artwork()
+
+
+def metadata(station, index):
+    info = titles.get(station["urls"][index])
+    return {**info, **artwork.get(station["id"], info["title"])}
 
 
 class AlsaEngine(legacy.Engine):
@@ -27,7 +34,8 @@ class AlsaEngine(legacy.Engine):
         state["title"] = None
         index = state["url_index"]
         if station and type(index) is int and 0 <= index < len(station["urls"]):
-            state.update(titles.get(station["urls"][index]))
+            state.update(metadata(station, index))
+        state["stations"] = [{**s, "logo": artwork.logo(s["id"])} for s in state["stations"]]
         return state
 
     def play(self, station_id):
@@ -97,7 +105,7 @@ class Handler(legacy.Handler):
         index = int(index)
         if index >= len(station["urls"]):
             return self._send(404, {"title": None})
-        self._send(200, titles.get(station["urls"][index]))
+        self._send(200, metadata(station, index))
 
     def do_POST(self):
         if self.headers.get("Host") != "127.0.0.1:4020" or self.headers.get("Origin"):

@@ -22,3 +22,49 @@
 }
 
 body:has(#view-radio:not([hidden])) .top-actions :is(.prototype, #live-link) { display: none; }
+
+.radio-player [hidden] { display: none !important; }
+.radio-current {
+  display: grid;
+  grid-template-columns: min(39%, 208px) minmax(0,1fr);
+  align-items: center;
+  gap: clamp(14px, 2vw, 26px);
+  margin: 20px 0 24px;
+}
+.radio-art {
+  aspect-ratio: 1;
+  background: color-mix(in srgb, var(--mint) 8%, transparent);
+  color: var(--mint);
+  overflow: hidden;
+  border-radius: 6px;
+  position: relative;
+}
+.radio-art::before {
+  content: "";
+  position: absolute;
+  inset: 30%;
+  background: currentColor;
+  clip-path: polygon(0 42%,10% 42%,10% 58%,0 58%,0 42%,22% 42%,22% 18%,32% 18%,32% 82%,22% 82%,22% 42%,45% 42%,45% 0,55% 0,55% 100%,45% 100%,45% 42%,68% 42%,68% 25%,78% 25%,78% 75%,68% 75%,68% 42%,90% 42%,100% 42%,100% 58%,90% 58%,90% 42%);
+}
+.radio-art img { position: relative; display: block; width: 100%; aspect-ratio: 1; }
+.radio-current #radio-status {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  color: var(--mint);
+  font-weight: 650;
+  margin: 0;
+}
+.radio-current #radio-status img { width: 32px; height: 32px; border-radius: 4px; }
+.radio-current .radio-track { font-size: clamp(19px, 2vw, 29px); text-wrap: balance; margin: 10px 0 0; }
+.radio-artist { margin: 6px 0 0; font-size: clamp(15px, 1.25vw, 20px); overflow-wrap: anywhere; }
+.radio-current a { display: inline-block; font-size: 13px; color: var(--mint); margin-top: 12px; }
+.radio-choices { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1 / -1; margin-bottom: 6px; }
+.radio-choices .button { flex: 1 1 auto; min-height: 42px; }
+.radio-choices [aria-pressed="true"] { border-color: var(--mint); color: var(--mint); background: color-mix(in srgb, var(--mint) 9%, transparent); }
+.radio-transport:has(.radio-choices) { grid-template-columns: repeat(2, minmax(0,1fr)); }
+@media (max-width: 480px) {
+  .radio-choices .button { padding-inline: 8px; }
+  .radio-current { margin: 14px 0 18px; grid-template-columns: 35% minmax(0, 1fr); }
+  .radio-current #radio-status img { width: 24px; height: 24px; }
+}

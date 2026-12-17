@@ -3,7 +3,8 @@
 (() => {
   const $ = id => document.getElementById(id);
   const station = $('radio-station');
-  if (!station) return;
+  if (!station || station.dataset.bound) return;
+  station.dataset.bound = '1';
   const audio = $('radio-audio');
   const play = $('radio-play');
   const stop = $('radio-stop');
@@ -15,8 +16,75 @@
   let attempt = 0;
   let requested = false;
   let audible = false;
-  let pendingTitle = false;
+  let pending = null;
   const selected = () => stations.find(item => item.id === station.value);
+  const logos = new Map();
+
+  // Keep the existing host template, including its FM/SDR editor and audio controls.
+  const row = document.createElement('div');
+  row.className = 'radio-current';
+  now.before(row);
+  const picture = document.createElement('div');
+  picture.className = 'radio-art';
+  const cover = new Image();
+  cover.alt = '';
+  cover.hidden = true;
+  picture.append(cover);
+  const details = document.createElement('div');
+  const badge = new Image();
+  badge.alt = '';
+  badge.hidden = true;
+  const artist = document.createElement('p');
+  artist.className = 'radio-artist';
+  const source = document.createElement('a');
+  source.textContent = 'Apple Music';
+  source.hidden = true;
+  source.rel = 'noopener noreferrer';
+  source.target = '_blank';
+  details.append(status, now, artist, source);
+  row.append(picture, details);
+  const choices = document.createElement('div');
+  choices.className = 'radio-choices';
+  choices.setAttribute('role', 'group');
+  choices.setAttribute('aria-label', 'Stanice');
+
+  function imageURL(data) {
+    return typeof data === 'string' && data.length <= 128000 && /^\/9j\/[a-zA-Z0-9+/]*={0,2}$/.test(data)
+      ? 'data:image/jpeg;base64,' + data : '';
+  }
+
+  function showImage(image, url) {
+    if (url === image.getAttribute('src')) return;
+    image.hidden = true;
+    image.removeAttribute('src');
+    if (!url) return;
+    image.onload = () => { if (image.getAttribute('src') === url) image.hidden = false; };
+    image.onerror = () => {
+      if (image.getAttribute('src') !== url) return;
+      image.hidden = true;
+      const fallback = logos.get(station.value);
+      if (image === cover && fallback && fallback !== url) showImage(image, fallback);
+    };
+    image.src = url;
+  }
+
+  function renderMetadata(info, fallback) {
+    const track = info.title && info.song && info.artist;
+    const logo = imageURL(info.logo);
+    if (logo) logos.set(station.value, logo);
+    const art = info.title && imageURL(info.cover);
+    const logoURL = logos.get(station.value);
+    showImage(cover, art || logoURL);
+    showImage(badge, art && logoURL);
+    cover.alt = art ? 'Obal skladby ' + (info.song || info.title) : 'Logo ' + (selected()?.name || '');
+    const primary = (track ? info.song : info.title) || fallback;
+    if (now.textContent !== primary) now.textContent = primary;
+    artist.textContent = track ? info.artist : '';
+    artist.hidden = !track;
+    source.hidden = !(art && typeof info.artwork_link === 'string' && info.artwork_link.startsWith('https://music.apple.com/'));
+    if (source.hidden) source.removeAttribute('href');
+    else source.href = info.artwork_link;
+  }
 
   async function request(path, options) {
     const reply = await fetch(path, {cache: 'no-store', signal: AbortSignal.timeout(6000), ...options});
@@ -26,22 +94,37 @@
   }
 
   async function refreshTitle() {
-    if (!audible || pendingTitle || document.hidden) return;
+    if (!audible || pending || document.hidden) return;
     const turn = generation;
-    pendingTitle = true;
-    let title = null;
+    const controller = new AbortController();
+    pending = controller;
+    const timer = setTimeout(() => controller.abort(), 5500);
+    let info = {};
     try {
       const params = new URLSearchParams({station: station.value, stream: attempt});
-      ({title} = await request('/api/radio/title?' + params));
-    } catch {}
-    pendingTitle = false;
-    if (turn === generation && audible) now.textContent = title || 'Název skladby není dostupný';
+      info = await request('/api/radio/title?' + params, {signal: controller.signal});
+    } catch {
+      // Only artwork and text expire. Audio continues independently.
+    } finally {
+      clearTimeout(timer);
+      if (pending === controller) pending = null;
+    }
+    if (turn === generation && audible) renderMetadata(info || {}, 'Bez názvu skladby');
   }
 
   function clearTitle(text) {
     generation++;
+    pending?.abort();
+    pending = null;
     audible = false;
-    now.textContent = text;
+    renderMetadata({}, text);
+  }
+
+  function selectStation() {
+    status.replaceChildren(badge, selected()?.name || '');
+    for (const button of choices.children) {
+      button.setAttribute('aria-pressed', String(button.value === station.value));
+    }
   }
 
   function reset() {
@@ -51,7 +134,7 @@
     audio.removeAttribute('src');
     audio.load();
     stop.disabled = true;
-    status.textContent = selected()?.name || '';
+    selectStation();
   }
 
   function connect() {
@@ -63,10 +146,11 @@
       return;
     }
     clearTitle('Připojuji ke streamu…');
-    status.textContent = item.name;
+    selectStation();
     audio.src = url;
+    const turn = generation;
     audio.play().catch(error => {
-      if (error.name === 'NotAllowedError' && requested) now.textContent = 'Spusť přehrávání ovladačem zvuku';
+      if (error.name === 'NotAllowedError' && requested && turn === generation) now.textContent = 'Spusť přehrávání ovladačem zvuku';
     });
   }
 
@@ -74,6 +158,24 @@
     stations = config.stations || [];
     for (const item of stations) station.add(new Option(item.name, item.id));
     if (!stations.length) throw Error();
+    if (stations.length <= 5) {
+      for (const item of stations) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.value = item.id;
+        button.textContent = item.name;
+        button.className = 'button';
+        button.onclick = () => {
+          if (station.value === item.id) return;
+          station.value = item.id;
+          station.dispatchEvent(new Event('change'));
+        };
+        choices.append(button);
+      }
+      station.before(choices);
+      station.hidden = true;
+      document.querySelector('label[for="radio-station"]').hidden = true;
+    }
     let volume = null;
     try { volume = localStorage.getItem('hanzhub-radio-volume'); } catch {}
     audio.volume = volume !== null && Number.isFinite(Number(volume))
@@ -100,11 +202,16 @@
     now.textContent = 'Načítám název skladby…';
     refreshTitle();
   });
-  audio.addEventListener('pause', () => { if (requested) clearTitle('Přehrávání je pozastavené'); });
+  audio.addEventListener('pause', () => { if (requested && audio.paused) clearTitle('Přehrávání je pozastavené'); });
   audio.addEventListener('waiting', () => { if (requested) clearTitle('Čekám na stream…'); });
   audio.addEventListener('ended', () => { if (requested) reset(); });
   setInterval(refreshTitle, 4000);
-  document.addEventListener('visibilitychange', refreshTitle);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && audible) {
+      clearTitle('Načítám název skladby…');
+      audible = true;
+    } else refreshTitle();
+  });
 
   const form = $('radio-preset-form');
   const name = $('radio-preset-name');
